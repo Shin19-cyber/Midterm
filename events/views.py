@@ -1,9 +1,17 @@
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import EmailAuthTokenSerializer
+from .filters import EventFilter
+from .models import Category, Event
+from .serializers import (
+    CategorySerializer,
+    EmailAuthTokenSerializer,
+    EventSerializer,
+)
 
 
 class LoginView(APIView):
@@ -19,3 +27,20 @@ class LoginView(APIView):
             user=serializer.validated_data["user"]
         )
         return Response({"token": token.key})
+
+
+class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+
+
+class EventViewSet(viewsets.ModelViewSet):
+    serializer_class = EventSerializer
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = EventFilter
+
+    def get_queryset(self):
+        return Event.objects.active_with_details()
+
+    def perform_create(self, serializer):
+        serializer.save(organizer=self.request.user)
