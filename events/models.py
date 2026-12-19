@@ -1,5 +1,8 @@
+from decimal import Decimal
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
+from django.db.models import Count, F, Q
 
 
 class UserManager(BaseUserManager):
@@ -54,6 +57,25 @@ class Category(models.Model):
         return self.name
 
 
+class EventQuerySet(models.QuerySet):
+    def active_with_details(self):
+        return (
+            self.filter(is_active=True)
+            .select_related("category", "organizer")
+            .prefetch_related("attendees")
+        )
+
+    def cheap_or_webdev(self):
+        return self.filter(
+            Q(price__lt=Decimal("50.00")) | Q(category__slug="web-dev")
+        )
+
+    def over_capacity(self):
+        return self.annotate(attendee_count=Count("attendees")).filter(
+            attendee_count__gt=F("max_capacity")
+        )
+
+
 class Event(models.Model):
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
@@ -71,6 +93,8 @@ class Event(models.Model):
     is_active = models.BooleanField(default=True)
     start_date = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = EventQuerySet.as_manager()
 
     class Meta:
         ordering = ["start_date"]
